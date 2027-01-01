@@ -47,17 +47,17 @@ def inventory(root):
     return files
 def context(root):
     # Keep prompts within the 1,024-token mobile Qwen context.
-    chunks=[]; budget=1800
+    chunks=[]; budget=650
     for p in inventory(root):
         rel=p.relative_to(root).as_posix()
         if p.name in PROTECTED or p.name.startswith(".env") or p.suffix.lower() in {".pem",".key",".p12",".pfx"} or p.name in {".npmrc",".pypirc"}: continue
         if budget<=0: break
-        try: data=p.read_text(encoding="utf-8",errors="replace")[:min(450,budget)]
+        try: data=p.read_text(encoding="utf-8",errors="replace")[:min(220,budget)]
         except OSError: continue
         if data:
             chunks.append({"path":rel,"content":data})
             budget-=len(data)
-        if len(chunks)>=6: break
+        if len(chunks)>=3: break
     return chunks
 def safe_target(root, rel):
     q=pathlib.PurePosixPath(rel)
@@ -101,7 +101,7 @@ def validate_command(root, item):
 def ai_json(prompt):
     # Configure the known working llama.cpp model before provider module import.
     os.environ.setdefault("JARVIS_LOCAL_QWEN_MODEL", str(pathlib.Path.home()/"JARVIS_CORE/AI_Models/Coding/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf"))
-    os.environ["JARVIS_LOCAL_QWEN_MAX_TOKENS"] = "256"
+    os.environ["JARVIS_LOCAL_QWEN_MAX_TOKENS"] = "320"
     from ai_coding_provider import generate_code
     result=generate_code(prompt)
     if result.get("status")!="SUCCESS": raise RuntimeError("AI provider failure: "+str(result.get("errors",[])))
@@ -174,10 +174,10 @@ def complete(root, goal):
     for cycle in range(1,MAX_CYCLES+1):
         emit("Planning cycle "+str(cycle)+"/"+str(MAX_CYCLES))
         files=context(root)
-        prompt=("You are a senior software engineer operating a Termux Android project. Complete the user's project goal in bounded, testable steps.\n"
+        prompt=("You are a concise Termux Android coding agent. Make one small safe improvement per cycle.\n"
           'Return ONLY JSON: {"summary":string,"changes":[{"path":string,"content":string}],"commands":[[string,...]],"done":boolean,"risks":[string]}.\n'
           f"Goal: {goal}\nProject root: {root}\nCycle: {cycle}/{MAX_CYCLES}\n"
-          "Rules: max 5 changed files; no protected files, secrets, shell scripts that execute arbitrary commands, or file deletion. Commands must be individually safe and test/build focused. Use only python/python3 compileall, unittest discover, pytest, pip install -r requirements.txt, bash -n script.sh, allowlisted pkg install -y, read-only git status/rev-parse/log. Never run shell strings; Drive upload is handled separately by the fixed publisher. If project is already complete, return no changes and done=true.\n"
+          "Rules: change at most 1 file and keep its full content concise; never touch protected files/secrets or delete files. Commands only: compileall, unittest discover, pytest, bash -n, allowlisted pkg install, read-only git. If complete, return empty changes and done=true. Keep summary/risks short.\n"
           "Project files JSON:\n"+json.dumps(files,ensure_ascii=False)[:65000])
         data,provider=ai_json(prompt)
         changes=data.get("changes",[]); commands=data.get("commands",[])
