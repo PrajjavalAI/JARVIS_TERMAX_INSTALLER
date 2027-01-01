@@ -21,6 +21,10 @@ def safe_extract(archive,destination):
   if name.is_absolute() or ".." in name.parts or mode&0o170000==0o120000 or total>MAX_UNPACK: raise RuntimeError("Unsafe ZIP entry: "+item.filename)
   target=(destination/pathlib.Path(*name.parts)).resolve()
   if target!=destination and destination not in target.parents: raise RuntimeError("ZIP path escaped destination")
+ base=destination.parent
+ while not base.exists() and base!=base.parent: base=base.parent
+ free=shutil.disk_usage(base).free
+ if free < total + 256*1024**2: raise RuntimeError("Insufficient free storage for safe ZIP extraction; need "+str(round((total+256*1024**2)/1024**3,2))+" GB including safety margin")
  destination.mkdir(parents=True,exist_ok=True); archive.extractall(destination)
 def choose_target(root,relative):
  root=pathlib.Path(root).resolve(); rel=pathlib.PurePosixPath(relative)
