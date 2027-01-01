@@ -46,14 +46,19 @@ def inventory(root):
                 if len(files)>=180: return files
     return files
 def context(root):
-    files=inventory(root); chunks=[]
-    for p in files:
+    # Keep prompts within the 1,024-token mobile Qwen context.
+    chunks=[]; budget=1800
+    for p in inventory(root):
         rel=p.relative_to(root).as_posix()
         if p.name in PROTECTED or p.name.startswith(".env") or p.suffix.lower() in {".pem",".key",".p12",".pfx"} or p.name in {".npmrc",".pypirc"}: continue
-        try: data=p.read_text(encoding="utf-8",errors="replace")
+        if budget<=0: break
+        try: data=p.read_text(encoding="utf-8",errors="replace")[:min(450,budget)]
         except OSError: continue
-        chunks.append({"path":rel,"content":data[:5000]})
-    return chunks[:100]
+        if data:
+            chunks.append({"path":rel,"content":data})
+            budget-=len(data)
+        if len(chunks)>=6: break
+    return chunks
 def safe_target(root, rel):
     q=pathlib.PurePosixPath(rel)
     if q.is_absolute() or ".." in q.parts or not q.parts: raise ValueError("Unsafe relative path")
@@ -94,6 +99,9 @@ def validate_command(root, item):
         raise ValueError("AI cannot choose Drive destinations; uploads use the fixed verified publisher only")
     raise ValueError("Command rejected")
 def ai_json(prompt):
+    # Configure the known working llama.cpp model before provider module import.
+    os.environ.setdefault("JARVIS_LOCAL_QWEN_MODEL", str(pathlib.Path.home()/"JARVIS_CORE/AI_Models/Coding/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf"))
+    os.environ.setdefault("JARVIS_LOCAL_QWEN_MAX_TOKENS", "128")
     from ai_coding_provider import generate_code
     result=generate_code(prompt)
     if result.get("status")!="SUCCESS": raise RuntimeError("AI provider failure: "+str(result.get("errors",[])))
