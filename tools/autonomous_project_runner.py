@@ -137,7 +137,9 @@ def package_and_upload(root, report, allow_upload=True):
                 if p.is_file() and not p.name.startswith(".env") and p.name not in {"credentials.json","token.json"}:
                     z.write(p,p.relative_to(root.parent))
     report["artifact"]={"path":str(archive),"bytes":archive.stat().st_size,"sha256":hashlib.sha256(archive.read_bytes()).hexdigest()}
-    if not allow_upload:\n        report["drive"]={"status":"blocked_until_verified","message":"Final completion and verification checks did not all pass; artifact remains local."}\n        return\n    remote=os.environ.get("JARVIS_DRIVE_REMOTE","gdrive:JARVIS_PROJECTS").strip()
+    if not allow_upload:
+        report["drive"]={"status":"blocked_until_verified","message":"Final completion and verification checks did not all pass; artifact remains local."}
+        return\n    remote=os.environ.get("JARVIS_DRIVE_REMOTE","gdrive:JARVIS_PROJECTS").strip()
     if shutil.which("rclone") is None:
         report["drive"]={"status":"rclone_missing","message":"Drive upload not possible until rclone is installed and authorized."}
         return
@@ -159,7 +161,8 @@ def package_and_upload(root, report, allow_upload=True):
 def complete(root, goal):
     root=root.resolve(); WORK.mkdir(parents=True,exist_ok=True)
     report={"project":str(root),"goal":goal,"cycles":[],"started":time.time()}
-    completion_confirmed=False\n    for cycle in range(1,MAX_CYCLES+1):
+    completion_confirmed=False
+    for cycle in range(1,MAX_CYCLES+1):
         emit("Planning cycle "+str(cycle)+"/"+str(MAX_CYCLES))
         files=context(root)
         prompt=("You are a senior software engineer operating a Termux Android project. Complete the user's project goal in bounded, testable steps.\n"
@@ -193,7 +196,10 @@ def complete(root, goal):
         report["final_compile"]=run([sys.executable,"-m","compileall","-q",str(root)],root,1200)
     if (root/"tests").is_dir():
         report["final_tests"]=run([sys.executable,"-m","unittest","discover","-s","tests"],root,1200)
-    checks_ok = report.get("final_compile",{}).get("exit",0)==0 and report.get("final_tests",{}).get("exit",0)==0\n    verified = completion_confirmed and checks_ok and report.get("status")!="cycle_limit_reached"\n    report["status"]="verified" if verified else "incomplete_or_checks_failed"\n    package_and_upload(root,report,allow_upload=verified)
+    checks_ok = report.get("final_compile",{}).get("exit",0)==0 and report.get("final_tests",{}).get("exit",0)==0
+    verified = completion_confirmed and checks_ok and report.get("status")!="cycle_limit_reached"
+    report["status"]="verified" if verified else "incomplete_or_checks_failed"
+    package_and_upload(root,report,allow_upload=verified)
     report["finished"]=time.time()
     REPORT.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
     emit("Finished. Report: "+str(REPORT))
