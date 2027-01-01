@@ -3,7 +3,7 @@
 from __future__ import annotations
 import argparse, difflib, hashlib, json, os, pathlib, shutil, subprocess, sys, time, zipfile
 HOME=pathlib.Path.home(); PROJECT=HOME/"JARVIS_CORE"; DOWNLOADS=HOME/"storage"/"downloads"; WORK=HOME/".jarvis_agent"; REPORT=WORK/"last_report.json"
-MAX_UNPACK=2*1024**3
+MAX_UNPACK=3*1024**3
 PROTECTED={"jarvis_final.py","master_bridge.py","self_architect.py","telegram_coding_router.py","coding_agent.py","ai_coding_provider.py",".env","credentials.json","token.json"}
 SKIP_DIRS={".git",".venv","venv","__pycache__","node_modules",".pytest_cache",".mypy_cache","models",".jarvis_agent"}
 def log(s): print("[JARVIS-AGENT]",s,flush=True)
@@ -233,7 +233,7 @@ def main():
  if root and root.is_dir():
   report["scan"]=scan_project(root); log("Scanned "+str(report["scan"]["source_config_files"])+" files; tests: "+str(report["scan"]["test_files"]))
   if args.autonomous or (sys.stdin.isatty() and input("\\nRun autonomous project completion (AI plans and runs safe Termux commands)? [Y/n]: ").strip().lower() in {"y","yes",""}):
-   goal=args.task or input("Project completion goal (what should be ready?): ").strip()
+   goal=args.task or "Complete the supplied JARVIS_CORE project autonomously on Android Termux. Preserve completed Blueprint features; inspect and integrate missing essential components; run safe Termux commands and focused tests; fix errors in bounded cycles; verify Telegram, offline Hindi voice, local Qwen, ADB/APB and Google Drive; never overwrite credentials, models, databases or protected files; back up every change; upload only verified final output; report actual PASS, FAIL and remaining tasks without fabricating results."
    if goal:
     load_env(PROJECT); load_env(root)
     sys.path.insert(0,str(PROJECT)); sys.path.insert(0,str(WORK))
