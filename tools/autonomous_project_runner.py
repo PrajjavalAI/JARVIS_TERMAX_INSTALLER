@@ -167,6 +167,55 @@ def package_and_upload(root, report, allow_upload=True):
         report["drive"]={"status":"upload_failed","result":copied}; return
     checked=run(["rclone","check",str(archive),dest],root,1800)
     report["drive"]={"status":"verified" if checked["exit"]==0 else "verification_failed","destination":dest,"copy":copied,"check":checked}
+def complete_offline(root, goal, ai_error):
+    """No-model fallback: perform deterministic checks and whitespace-only safe repairs."""
+    root=root.resolve(); WORK.mkdir(parents=True,exist_ok=True)
+    report={"project":str(root),"goal":goal,"mode":"offline_no_ai","ai_unavailable":str(ai_error),"repairs":[],"checks":[],"started":time.time()}
+    backups=[]
+    # Only normalize trailing whitespace/newlines in already-valid Python files.
+    for p in inventory(root):
+        if p.suffix!=".py" or p.name in PROTECTED: continue
+        try:
+            old=p.read_bytes()
+            source=old.decode("utf-8")
+            compile(source,str(p),"exec")
+            lines=source.splitlines()
+            new="\\n".join(line.rstrip() for line in lines).rstrip()+"\\n"
+            if new.encode("utf-8")==old: continue
+            compile(new,str(p),"exec")
+            bd=WORK/"backups"; bd.mkdir(parents=True,exist_ok=True)
+            b=bd/(p.name+"."+str(time.time_ns())+".bak")
+            shutil.copy2(p,b); p.write_text(new,encoding="utf-8")
+            backups.append((p,b)); report["repairs"].append({"path":str(p.relative_to(root)),"kind":"whitespace_and_final_newline_only","backup":str(b)})
+        except (UnicodeError,OSError,SyntaxError):
+            continue
+    py=[p for p in root.rglob("*.py") if not any(part in SKIP for part in p.parts)]
+    syntax_errors=[]
+    for p in py:
+        try: compile(p.read_text(encoding="utf-8"),str(p),"exec")
+        except Exception as exc: syntax_errors.append({"file":str(p.relative_to(root)),"error":str(exc)})
+    report["checks"].append({"name":"python_compile_scan","files":len(py),"errors":syntax_errors})
+    json_errors=[]
+    for p in inventory(root):
+        if p.suffix==".json":
+            try: json.loads(p.read_text(encoding="utf-8"))
+            except Exception as exc: json_errors.append({"file":str(p.relative_to(root)),"error":str(exc)})
+    report["checks"].append({"name":"json_validation","errors":json_errors})
+    if (root/"tests").is_dir():
+        result=run([sys.executable,"-m","unittest","discover","-s","tests"],root,1200)
+        report["checks"].append({"name":"unittest_discover",**result})
+    # Roll back formatting-only edits if they cause syntax or test regressions.
+    failed=bool(syntax_errors) or any(x.get("exit",0)!=0 for x in report["checks"] if "exit" in x)
+    if failed:
+        for p,b in reversed(backups): shutil.copy2(b,p)
+        report["repairs_rolled_back"]=True
+    report["status"]="offline_checks_completed" if not failed else "offline_checks_failed"
+    report["limitation"]="No AI/model: this mode cannot invent new features or infer arbitrary bug fixes. Only deterministic checks and whitespace-only repairs were attempted."
+    report["finished"]=time.time()
+    REPORT.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
+    emit("Offline mode completed; no API or Qwen required. Report: "+str(REPORT))
+    return report
+
 def complete(root, goal):
     root=root.resolve(); WORK.mkdir(parents=True,exist_ok=True)
     report={"project":str(root),"goal":goal,"cycles":[],"started":time.time()}
@@ -179,7 +228,11 @@ def complete(root, goal):
           f"Goal: {goal}\nProject root: {root}\nCycle: {cycle}/{MAX_CYCLES}\n"
           "Rules: change at most 1 file and keep its full content concise; never touch protected files/secrets or delete files. Commands only: compileall, unittest discover, pytest, bash -n, allowlisted pkg install, read-only git. If complete, return empty changes and done=true. Keep summary/risks short.\n"
           "Project files JSON:\n"+json.dumps(files,ensure_ascii=False)[:65000])
-        data,provider=ai_json(prompt)
+        try:
+            data,provider=ai_json(prompt)
+        except Exception as exc:
+            emit("AI unavailable; switching to deterministic offline checks.")
+            return complete_offline(root,goal,exc)
         changes=data.get("changes",[]); commands=data.get("commands",[])
         if not isinstance(commands,list) or len(commands)>MAX_COMMANDS: raise ValueError("AI command plan exceeds limit")
         cyclelog={"cycle":cycle,"summary":data.get("summary",""),"risks":data.get("risks",[]),"provider":provider.get("provider"),"changes":None,"commands":[]}
