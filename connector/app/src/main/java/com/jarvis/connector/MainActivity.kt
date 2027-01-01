@@ -7,6 +7,8 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
 import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.IOException
 
