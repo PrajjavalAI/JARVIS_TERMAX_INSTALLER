@@ -53,6 +53,13 @@ def install_deployment_zip():
   bad=z.testzip()
   if bad: raise RuntimeError("ZIP CRC failure: "+bad)
   safe_extract(z,dest)
+ # psutil upstream does not support Android; remove this optional dependency from the staged Termux requirements.
+ for req in dest.rglob("requirements-termux.txt"):
+  lines=req.read_text(encoding="utf-8",errors="replace").splitlines()
+  kept=[line for line in lines if not line.strip().lower().split("=",1)[0].split("<",1)[0].split(">",1)[0].split("[",1)[0].strip().replace("_","-")=="psutil"]
+  if len(kept)!=len(lines):
+   req.write_text("\n".join(kept)+"\n",encoding="utf-8")
+   log("Skipped unsupported optional dependency: psutil (Android)")
  installers=list(dest.rglob("install_termux.sh"))
  if not installers: raise RuntimeError("Known deployment installer missing")
  rc,out=run(["bash",str(installers[0])],installers[0].parent,1800)
