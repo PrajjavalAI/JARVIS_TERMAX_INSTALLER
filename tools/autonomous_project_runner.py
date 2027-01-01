@@ -167,7 +167,7 @@ def complete(root, goal):
         emit("Planning cycle "+str(cycle)+"/"+str(MAX_CYCLES))
         files=context(root)
         prompt=("You are a senior software engineer operating a Termux Android project. Complete the user's project goal in bounded, testable steps.\n"
-          "Return ONLY JSON: {\\"summary\\":string,\\"changes\\":[{\\"path\\":string,\\"content\\":string}],\\"commands\\":[[string,...]],\\"done\\":boolean,\\"risks\\":[string]}.\n"
+          "Return ONLY JSON: {\"summary\":string,\"changes\":[{\"path\":string,\"content\":string}],\"commands\":[[string,...]],\"done\":boolean,\"risks\":[string]}.\n"
           f"Goal: {goal}\nProject root: {root}\nCycle: {cycle}/{MAX_CYCLES}\n"
           "Rules: max 5 changed files; no protected files, secrets, shell scripts that execute arbitrary commands, or file deletion. Commands must be individually safe and test/build focused. Use only python/python3 compileall, unittest discover, pytest, pip install -r requirements.txt, bash -n script.sh, allowlisted pkg install -y, read-only git status/rev-parse/log. Never run shell strings; Drive upload is handled separately by the fixed publisher. If project is already complete, return no changes and done=true.\n"
           "Project files JSON:\n"+json.dumps(files,ensure_ascii=False)[:65000])
