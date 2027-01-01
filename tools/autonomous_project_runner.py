@@ -139,7 +139,8 @@ def package_and_upload(root, report, allow_upload=True):
     report["artifact"]={"path":str(archive),"bytes":archive.stat().st_size,"sha256":hashlib.sha256(archive.read_bytes()).hexdigest()}
     if not allow_upload:
         report["drive"]={"status":"blocked_until_verified","message":"Final completion and verification checks did not all pass; artifact remains local."}
-        return\n    remote=os.environ.get("JARVIS_DRIVE_REMOTE","gdrive:JARVIS_PROJECTS").strip()
+        return
+    remote=os.environ.get("JARVIS_DRIVE_REMOTE","gdrive:JARVIS_PROJECTS").strip()
     if shutil.which("rclone") is None:
         report["drive"]={"status":"rclone_missing","message":"Drive upload not possible until rclone is installed and authorized."}
         return
