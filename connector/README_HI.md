@@ -7,3 +7,6 @@ GitHub Actions workflow: `.github/workflows/build-apk.yml`. Open Actions → Bui
 
 ## Security
 Use HTTPS only. Keep the bearer token private. Do not paste tokens into issues or chat. This initial APK submits tasks and checks relay; it does not itself apply patches. Patch application remains in the Termux agent with approval gates.
+
+
+Build workflow: `.github/workflows/connector-apk.yml` (Actions tab).
