@@ -101,7 +101,7 @@ def validate_command(root, item):
 def ai_json(prompt):
     # Configure the known working llama.cpp model before provider module import.
     os.environ.setdefault("JARVIS_LOCAL_QWEN_MODEL", str(pathlib.Path.home()/"JARVIS_CORE/AI_Models/Coding/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf"))
-    os.environ.setdefault("JARVIS_LOCAL_QWEN_MAX_TOKENS", "128")
+    os.environ.setdefault("JARVIS_LOCAL_QWEN_MAX_TOKENS", "256")
     from ai_coding_provider import generate_code
     result=generate_code(prompt)
     if result.get("status")!="SUCCESS": raise RuntimeError("AI provider failure: "+str(result.get("errors",[])))
